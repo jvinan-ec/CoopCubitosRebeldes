@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
+using XrCommonUsages = UnityEngine.XR.CommonUsages;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
@@ -149,11 +150,11 @@ public class BossController : MonoBehaviour
         var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
         Vector3 hp = Vector3.zero;
         bool headTracked = head.isValid &&
-            head.TryGetFeatureValue(CommonUsages.devicePosition, out hp);
+            head.TryGetFeatureValue(XrCommonUsages.devicePosition, out hp);
         if (headTracked)
         {
             _camera.localPosition = hp;
-            if (head.TryGetFeatureValue(CommonUsages.deviceRotation,
+            if (head.TryGetFeatureValue(XrCommonUsages.deviceRotation,
                     out var hr))
                 _camera.localRotation = hr;
         }
@@ -187,19 +188,19 @@ public class BossController : MonoBehaviour
         // Via 1: UnityEngine.XR.InputDevices (OpenXR clasico).
         var device = InputDevices.GetDeviceAtXRNode(node);
         if (device.isValid &&
-            device.TryGetFeatureValue(CommonUsages.devicePosition, out pos))
+            device.TryGetFeatureValue(XrCommonUsages.devicePosition, out pos))
         {
             tracked = true;
-            if (device.TryGetFeatureValue(CommonUsages.deviceRotation,
+            if (device.TryGetFeatureValue(XrCommonUsages.deviceRotation,
                     out var r))
                 rot = r;
-            if (device.TryGetFeatureValue(CommonUsages.triggerButton,
+            if (device.TryGetFeatureValue(XrCommonUsages.triggerButton,
                     out bool t) && t)
                 trigger = true;
-            if (device.TryGetFeatureValue(CommonUsages.primaryButton,
+            if (device.TryGetFeatureValue(XrCommonUsages.primaryButton,
                     out bool b) && b)
                 trigger = true;
-            if (device.TryGetFeatureValue(CommonUsages.trigger,
+            if (device.TryGetFeatureValue(XrCommonUsages.trigger,
                     out float axis) && axis > 0.6f)
                 trigger = true;
         }
@@ -218,7 +219,7 @@ public class BossController : MonoBehaviour
                     rot = ctrl.deviceRotation.ReadValue();
                 tracked = true;
             }
-            if (ctrl.triggerButton != null && ctrl.triggerButton.isPressed)
+            if (ctrl.trigger != null && ctrl.trigger.ReadValue() > 0.6f)
                 trigger = true;
             if (ctrl.primaryButton != null && ctrl.primaryButton.isPressed)
                 trigger = true;
