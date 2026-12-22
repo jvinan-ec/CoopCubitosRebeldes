@@ -117,8 +117,11 @@ public class BossController : MonoBehaviour
         ref bool prevTrigger)
     {
         var device = InputDevices.GetDeviceAtXRNode(node);
+        // Sin cortocircuito &&: si el mando no es valido, el out no
+        // se ejecuta y 'pos' quedaria sin asignar (error CS0165).
+        Vector3 pos = Vector3.zero;
         bool tracked = device.isValid &&
-            device.TryGetFeatureValue(CommonUsages.devicePosition, out var pos);
+            device.TryGetFeatureValue(CommonUsages.devicePosition, out pos);
         if (tracked)
         {
             hand.localPosition = pos;
