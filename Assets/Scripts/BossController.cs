@@ -219,10 +219,9 @@ public class BossController : MonoBehaviour
                     rot = ctrl.deviceRotation.ReadValue();
                 tracked = true;
             }
-            if (ctrl.trigger != null && ctrl.trigger.ReadValue() > 0.6f)
-                trigger = true;
-            if (ctrl.primaryButton != null && ctrl.primaryButton.isPressed)
-                trigger = true;
+            // Gatillo/boton: SOLO via 1 (XR InputDevices +
+            // XrCommonUsages). XRController de Input System no
+            // tiene miembros trigger/primaryButton (CS1061).
         }
 #endif
 
