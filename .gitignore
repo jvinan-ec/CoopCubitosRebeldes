@@ -1,0 +1,9 @@
+Library/
+Temp/
+Logs/
+obj/
+Build/
+Builds/
+*.apk
+*.aab
+UserSettings/
