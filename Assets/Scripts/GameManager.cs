@@ -34,6 +34,17 @@ public class GameManager : MonoBehaviour
     public float HeroHp { get; private set; } = HeroMaxHp;
     public string Winner { get; private set; } = "";
 
+    /// <summary>Material sin luz: colores solidos tal cual.
+    /// El Standard con luz fuerte y Gamma lavaba el rojo a rosa.</summary>
+    public static Material Unlit(Color color)
+    {
+        var shader = Shader.Find("Unlit/Color");
+        if (shader == null) shader = Shader.Find("Standard");
+        var mat = new Material(shader);
+        mat.color = color;
+        return mat;
+    }
+
     private LanLink _link;
     private BossController _boss;
     private HeroController _hero;
@@ -130,10 +141,10 @@ public class GameManager : MonoBehaviour
             tile.name = "Suelo";
             tile.transform.position = new Vector3(x * 2f + 1f, -0.05f, z * 2f + 1f);
             tile.transform.localScale = new Vector3(2f, 0.1f, 2f);
-            tile.GetComponent<Renderer>().material.color =
+            tile.GetComponent<Renderer>().material = Unlit(
                 (x + z) % 2 == 0
-                    ? new Color(0.55f, 0.8f, 0.45f)   // verde claro
-                    : new Color(0.92f, 0.9f, 0.8f);   // crema
+                    ? new Color(0.45f, 0.75f, 0.35f)
+                    : new Color(0.9f, 0.87f, 0.75f));
             Destroy(tile.GetComponent<Collider>());
         }
         // Base invisible para que el rayo del heroe tenga suelo.
@@ -158,8 +169,8 @@ public class GameManager : MonoBehaviour
             wall.transform.localScale = i < 2
                 ? new Vector3(20f, 1f, 0.5f)
                 : new Vector3(0.5f, 1f, 20f);
-            wall.GetComponent<Renderer>().material.color =
-                new Color(1f, 0.55f, 0.1f); // naranja
+            wall.GetComponent<Renderer>().material =
+                Unlit(new Color(0.95f, 0.5f, 0.08f)); // naranja
         }
 
         var lightGo = new GameObject("Sol");
@@ -221,7 +232,7 @@ public class GameManager : MonoBehaviour
     private void BuildBossAvatar()
     {
         _bossAvatar = new GameObject("JefeAvatar");
-        var red = new Color(0.9f, 0.18f, 0.18f);
+        var red = new Color(0.85f, 0.05f, 0.05f);
         _bossBody = MakeBox(_bossAvatar.transform, "Cuerpo",
             new Vector3(0f, 1.6f, 0f), new Vector3(1.9f, 2.6f, 1.4f), red).transform;
         _bossBody.gameObject.AddComponent<BoxCollider>();
@@ -248,7 +259,7 @@ public class GameManager : MonoBehaviour
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
         go.transform.localScale = size;
-        go.GetComponent<Renderer>().material.color = color;
+        go.GetComponent<Renderer>().material = Unlit(color);
         Destroy(go.GetComponent<Collider>());
         return go;
     }
@@ -261,7 +272,7 @@ public class GameManager : MonoBehaviour
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
         go.transform.localScale = Vector3.one * (radius * 2f);
-        go.GetComponent<Renderer>().material.color = color;
+        go.GetComponent<Renderer>().material = Unlit(color);
         Destroy(go.GetComponent<Collider>());
         return go;
     }
@@ -323,6 +334,12 @@ public class GameManager : MonoBehaviour
                 ? "¡EL HEROE GANA!\n(gatillo / R para revancha)"
                 : "¡EL JEFE GANA!\n(gatillo / R para revancha)",
         };
+        if (MyRole == Role.Boss && _boss != null)
+        {
+            text += "\n" + (XRSettings.isDeviceActive
+                ? _boss.Diag
+                : "XR NO ACTIVO: marca OpenXR en Android");
+        }
         if (_bannerNorth != null) _bannerNorth.text = text;
         if (_bannerSouth != null) _bannerSouth.text = text;
     }
@@ -363,8 +380,8 @@ public class GameManager : MonoBehaviour
         ring.transform.position = new Vector3(pos.x, 0.06f, pos.z);
         ring.transform.localScale = new Vector3(
             SmashRadius * 2f, 0.06f, SmashRadius * 2f);
-        ring.GetComponent<Renderer>().material.color =
-            new Color(1f, 0.45f, 0.1f);
+        ring.GetComponent<Renderer>().material =
+            Unlit(new Color(1f, 0.45f, 0.1f));
         Destroy(ring.GetComponent<Collider>());
         Destroy(ring, 0.45f);
     }
@@ -457,6 +474,7 @@ public class GameManager : MonoBehaviour
     private void OnGUI()
     {
         if (XRSettings.isDeviceActive) return; // nada de ventana 2D en VR
+        if (MyRole == Role.Boss) return; // el jefe NUNCA ve UI 2D
         if (MyRole == Role.None)
         {
 #if UNITY_EDITOR

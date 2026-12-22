@@ -37,6 +37,61 @@ Arreglos en el código:
 - Paquetes en `Packages/manifest.json`: Input System, XR Plugin
   Management y OpenXR.
 
+
+## Segunda prueba real 2026-12-23 y arreglos
+
+Funcionaba: conexión WiFi, héroe moviéndose visto desde Quest
+(tras añadir **Main** a la Scene List; antes estaba vacía y el
+móvil solo veía el escenario infinito).
+
+Fallaba: profundidad 3D fatal en Quest, manos rosadas que no
+seguían los mandos, y ventana negra flotante que al cerrarla
+cierra el juego.
+
+Causas probables y arreglos en el código:
+
+- **Ajustes XR locales:** los ajustes de OpenXR (perfil Touch
+  Plus, Meta Quest Support, etc.) viven en ProjectSettings de
+  TU PC y **no viajan en el repo**. En el clon nuevo hay que
+  rehacerlos todos (lista abajo). Sin perfil Touch Plus los
+  mandos no dan pose; sin Meta Quest Support la app puede
+  arrancar como panel con ventana negra.
+- **Cámara XR:** TrackedPoseDriver ahora con acciones
+  explícitas `<XRHMD>/centerEyePosition|Rotation`, una sola
+  cámara estéreo (Both), near 0.03/far 100, sin FOV manual,
+  origen de tracking Floor (con levantada automática del rig
+  si el origen es "device", para no ver desde el suelo).
+- **Manos:** material Unlit rojo sólido (el Standard con luz
+  y Gamma lo lavaba a rosa), tamaño moderado, y pose por dos
+  vías: InputDevices (XRNode) e Input System XRController.
+  El cartel 3D dice **MANDOS: OK** o **MANDOS SIN POSE**.
+- **Ventana negra:** nada de OnGUI para el jefe nunca, y nuevo
+  `Assets/Plugins/Android/AndroidManifest.xml` con categoría
+  `com.oculus.intent.category.VR` + supportedDevices Quest
+  para arrancar inmersivo, no como panel. Unity 6: actividad
+  `UnityPlayerGameActivity` (GameActivity por defecto); si
+  cambiaste Application Entry Point a "Activity", edita ese
+  nombre en el manifest.
+- Colores de arena/avatares en Unlit: se ven tal cual.
+
+### Checklist completo en el clon Coop (rehacer en tu PC)
+
+1. Scene List con **Main** marcada (Build Profiles → Android).
+2. XR Plug-in Management → Android: **OpenXR** +
+   **Initialize XR on Startup** marcados.
+3. OpenXR → Interaction Profiles: **Meta Quest Touch Plus**
+   (añádelo con + si la lista está vacía).
+4. OpenXR → Feature Groups: **Meta Quest Support** marcado.
+5. Player → Other: **Active Input Handling = Input System
+   Package**, **Minimum API 24**, **Color Space = Linear**
+   (Gamma no vale para OpenXR y lava los colores), ARM64,
+   Internet Access = Require.
+6. APK Quest con OpenXR marcado; APK móvil con OpenXR
+   desmarcado. Antes de entrar en Quest, cierra las apps
+   abiertas para descartar la ventana fantasma del sistema.
+7. Al entrar: cartel **MANDOS: OK**, manos rojas siguiendo
+   los mandos, profundidad normal, sin ventana negra.
+
 ## Ajustes de Unity que ya tienes (no tocar)
 
 Confirmados en tu PC el 2026-12-22:

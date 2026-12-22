@@ -157,8 +157,8 @@ public class HeroController : MonoBehaviour
         ring.transform.localScale = new Vector3(
             GameManager.SmashRadius * 2f, 0.06f,
             GameManager.SmashRadius * 2f);
-        ring.GetComponent<Renderer>().material.color =
-            new Color(1f, 0.45f, 0.1f);
+        ring.GetComponent<Renderer>().material =
+            GameManager.Unlit(new Color(1f, 0.45f, 0.1f));
         Destroy(ring.GetComponent<Collider>());
         Destroy(ring, 0.45f);
     }
@@ -166,6 +166,7 @@ public class HeroController : MonoBehaviour
     private void OnGUI()
     {
         // Solo movil (heroe): nada de esto se dibuja en Quest.
+        if (UnityEngine.XR.XRSettings.isDeviceActive) return;
         float h = Screen.height;
         var big = new GUIStyle(GUI.skin.button) { fontSize = (int)(h * 0.045f) };
         GUI.color = new Color(1f, 0.3f, 0.2f, 0.95f);
