@@ -61,6 +61,7 @@ public class HeroController : MonoBehaviour
 
     private void Update()
     {
+        if (MainMenu.IsOpen) return; // menu abierto: no moverse
         if (_body == null || _camera == null) return;
         var touches = InputCompat.GetTouches();
         // Siempre, aunque no haya dedos: asi se suelta el joystick.
@@ -119,8 +120,10 @@ public class HeroController : MonoBehaviour
             {
                 Vector2 d = t.Position - _lookLast;
                 _lookLast = t.Position;
-                _yaw += d.x * 0.25f;
-                _pitch = Mathf.Clamp(_pitch - d.y * 0.25f, -60f, 60f);
+                _yaw += d.x * 0.25f * MainMenu.LookSensitivity;
+                _pitch = Mathf.Clamp(
+                    _pitch - d.y * 0.25f * MainMenu.LookSensitivity,
+                    -60f, 60f);
             }
         }
 
@@ -201,6 +204,7 @@ public class HeroController : MonoBehaviour
     {
         // Solo movil (heroe): nada de esto se dibuja en Quest.
         if (UnityEngine.XR.XRSettings.isDeviceActive) return;
+        if (MainMenu.IsOpen) return; // el menu tapa el HUD
         float h = Screen.height;
         var big = new GUIStyle(GUI.skin.button) { fontSize = (int)(h * 0.045f) };
         GUI.color = new Color(1f, 0.3f, 0.2f, 0.95f);
