@@ -63,6 +63,17 @@ public class GameManager : MonoBehaviour
         return mat;
     }
 
+    /// <summary>Color con volumen: poca emision, para que la luz
+    /// marque las caras. Con la emision de Unlit un blanco se veria
+    /// como una mancha plana.</summary>
+    private static Material Shaded(Color color)
+    {
+        var mat = Unlit(color);
+        if (mat.HasProperty("_EmissionColor"))
+            mat.SetColor("_EmissionColor", color * 0.2f);
+        return mat;
+    }
+
     private LanLink _link;
     private BossController _boss;
     private HeroController _hero;
@@ -190,7 +201,7 @@ public class GameManager : MonoBehaviour
 
     private void BuildArena()
     {
-        // Suelo claro a cuadros: nada de todo morado oscuro.
+        // Suelo de tierra, a cuadros suaves para notar que te mueves.
         for (int x = -5; x < 5; x++)
         for (int z = -5; z < 5; z++)
         {
@@ -198,10 +209,10 @@ public class GameManager : MonoBehaviour
             tile.name = "Suelo";
             tile.transform.position = new Vector3(x * 2f + 1f, -0.05f, z * 2f + 1f);
             tile.transform.localScale = new Vector3(2f, 0.1f, 2f);
-            tile.GetComponent<Renderer>().material = Unlit(
+            tile.GetComponent<Renderer>().material = Shaded(
                 (x + z) % 2 == 0
-                    ? new Color(0.45f, 0.75f, 0.35f)
-                    : new Color(0.9f, 0.87f, 0.75f));
+                    ? new Color(0.50f, 0.33f, 0.19f)
+                    : new Color(0.60f, 0.42f, 0.26f));
             Destroy(tile.GetComponent<Collider>());
         }
         // Base invisible para que el rayo del heroe tenga suelo.
@@ -289,13 +300,13 @@ public class GameManager : MonoBehaviour
     private void BuildBossAvatar()
     {
         _bossAvatar = new GameObject("JefeAvatar");
-        var red = new Color(0.85f, 0.05f, 0.05f);
+        // Jefe blanco; ojos negros y corona amarilla para que resalte.
+        var white = new Color(0.93f, 0.93f, 0.93f);
         _bossBody = MakeBox(_bossAvatar.transform, "Cuerpo",
-            new Vector3(0f, 1.6f, 0f), new Vector3(1.9f, 2.6f, 1.4f), red).transform;
+            new Vector3(0f, 1.6f, 0f), new Vector3(1.9f, 2.6f, 1.4f), white).transform;
         _bossBody.gameObject.AddComponent<BoxCollider>();
         _bossHead = MakeBox(_bossAvatar.transform, "Cabeza",
-            new Vector3(0f, 3.5f, 0f), new Vector3(1.1f, 1.1f, 1.1f),
-            new Color(1f, 0.8f, 0.55f)).transform;
+            new Vector3(0f, 3.5f, 0f), new Vector3(1.1f, 1.1f, 1.1f), white).transform;
         MakeBox(_bossHead, "OjoIzq", new Vector3(-0.25f, 0.1f, 0.57f),
             new Vector3(0.18f, 0.25f, 0.03f), Color.black);
         MakeBox(_bossHead, "OjoDer", new Vector3(0.25f, 0.1f, 0.57f),
@@ -303,9 +314,12 @@ public class GameManager : MonoBehaviour
         MakeBox(_bossHead, "Corona", new Vector3(0f, 0.75f, 0f),
             new Vector3(0.9f, 0.35f, 0.9f), new Color(1f, 0.85f, 0.1f));
         _bossHandL = MakeSphere(_bossAvatar.transform, "ManoIzq",
-            new Vector3(-1.4f, 1.6f, 0f), 0.55f, red).transform;
+            new Vector3(-1.4f, 1.6f, 0f), 0.55f, white).transform;
         _bossHandR = MakeSphere(_bossAvatar.transform, "ManoDer",
-            new Vector3(1.4f, 1.6f, 0f), 0.55f, red).transform;
+            new Vector3(1.4f, 1.6f, 0f), 0.55f, white).transform;
+        foreach (var part in new[] { _bossBody, _bossHead, _bossHandL,
+                     _bossHandR })
+            part.GetComponent<Renderer>().material = Shaded(white);
     }
 
     private static GameObject MakeBox(Transform parent, string name,
