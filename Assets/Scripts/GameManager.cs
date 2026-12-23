@@ -228,8 +228,11 @@ public class GameManager : MonoBehaviour
         lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
         RenderSettings.ambientLight = new Color(0.6f, 0.65f, 0.7f);
 
-        _bannerNorth = MakeBanner(new Vector3(0, 5.2f, ArenaHalf), 180f);
-        _bannerSouth = MakeBanner(new Vector3(0, 5.2f, -ArenaHalf), 0f);
+        // TextMesh se lee desde su lado -Z: el cartel norte (z+) va sin
+        // girar para leerse desde el centro, y el sur (z-) girado 180.
+        // Antes estaban al reves y se leian en espejo (prueba de Jony).
+        _bannerNorth = MakeBanner(new Vector3(0, 5.2f, ArenaHalf), 0f);
+        _bannerSouth = MakeBanner(new Vector3(0, 5.2f, -ArenaHalf), 180f);
     }
 
     private static TextMesh MakeBanner(Vector3 pos, float yaw)
@@ -267,11 +270,12 @@ public class GameManager : MonoBehaviour
             new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f));
         MakeBox(root.transform, "PiernaDer", new Vector3(0.22f, 0.15f, 0f),
             new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f));
-        var label = MakeBanner(Vector3.zero, 180f);
+        var label = MakeBanner(Vector3.zero, 0f);
         label.gameObject.name = "EtiquetaHeroe";
         label.transform.SetParent(root.transform, false);
         label.transform.localPosition = new Vector3(0f, 2.6f, 0f);
-        label.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        // Sin girar: el frente (-Z) queda hacia el jefe, como los ojos.
+        label.transform.localRotation = Quaternion.identity;
         label.characterSize = 0.12f;
         label.text = "HEROE";
         return root;

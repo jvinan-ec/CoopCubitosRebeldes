@@ -318,6 +318,10 @@ public class MainMenu : MonoBehaviour
         var go = new GameObject("TextoMenu");
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
+        // El panel mira al jefe con LookAt (+Z hacia el), pero un
+        // TextMesh se lee desde su lado -Z: sin este giro de 180
+        // los textos del menu se verian en espejo en Quest.
+        go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
         var tm = go.AddComponent<TextMesh>();
         tm.anchor = TextAnchor.MiddleCenter;
         tm.alignment = TextAlignment.Center;
