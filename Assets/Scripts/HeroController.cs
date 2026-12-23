@@ -178,11 +178,15 @@ public class HeroController : MonoBehaviour
             if (hit.transform.root.name == "JefeAvatar")
                 _game.HeroShotBoss();
         }
-        _tracer.SetPosition(0, ray.origin + ray.direction * 0.5f +
-                               Vector3.down * 0.15f);
+        Vector3 start = ray.origin + ray.direction * 0.5f +
+                        Vector3.down * 0.15f;
+        _tracer.SetPosition(0, start);
         _tracer.SetPosition(1, end);
         _tracer.enabled = true;
         _tracerUntil = Time.time + 0.12f;
+        // El rayo tambien viaja al jefe: sin esto solo se veia en
+        // el movil y en Quest el disparo era invisible.
+        _game.HeroShotTrace(start, end);
     }
 
     /// <summary>Anillo de choque donde el jefe aplasto (aviso visual).</summary>

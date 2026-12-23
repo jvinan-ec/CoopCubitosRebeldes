@@ -63,6 +63,9 @@ public class GameManager : MonoBehaviour
     private float _nextPosSync;
     private float _smashCooldownUntil;
     private float _shotCooldownUntil;
+    private LineRenderer _heroTracer; // disparo del heroe, visto en Quest
+    private float _heroTracerUntil;
+    private float _traceCooldownUntil;
     private GameObject _bootCamera;
     private string _bootError = "";
 
@@ -334,6 +337,9 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         if (MyRole == Role.None || _link == null) return;
+        if (_heroTracer != null && _heroTracer.enabled &&
+            Time.time > _heroTracerUntil)
+            _heroTracer.enabled = false;
         if (MainMenu.IsOpen) return; // menu abierto: aun no se juega
 
         if (CurrentPhase == Phase.Waiting && _link.Connected)
@@ -406,6 +412,54 @@ public class GameManager : MonoBehaviour
         if (Time.time < _shotCooldownUntil) return;
         _shotCooldownUntil = Time.time + 0.25f;
         _link.Send("SHOOT");
+    }
+
+    /// <summary>Envia al jefe los extremos del rayo para que se
+    /// vea tambien en Quest (antes solo se dibujaba en el movil).
+    /// Va aparte del dano: se manda en cada disparo, acierte o no.
+    /// </summary>
+    public void HeroShotTrace(Vector3 start, Vector3 end)
+    {
+        if (MainMenu.IsOpen || _link == null) return;
+        if (Time.time < _traceCooldownUntil) return;
+        _traceCooldownUntil = Time.time + 0.08f;
+        _link.Send("TRACE|" + NetUtil.V(start) + "|" + NetUtil.V(end));
+    }
+
+    /// <summary>Dibuja en Quest el rayo amarillo del heroe, grueso
+    /// para verse en VR, con un destello en el punto de impacto.
+    /// </summary>
+    private void ShowHeroTrace(Vector3 start, Vector3 end)
+    {
+        if (_heroTracer == null)
+        {
+            var go = new GameObject("DisparoHeroe");
+            _heroTracer = go.AddComponent<LineRenderer>();
+            _heroTracer.positionCount = 2;
+            _heroTracer.startWidth = 0.09f;
+            _heroTracer.endWidth = 0.045f;
+            _heroTracer.numCapVertices = 4;
+            // Mismo material seguro que el laser del movil:
+            // Sprites/Default entra siempre en la APK, sin rosa.
+            var shader = Shader.Find("Sprites/Default");
+            _heroTracer.material = shader != null
+                ? new Material(shader)
+                : Unlit(Color.yellow);
+            _heroTracer.startColor = Color.yellow;
+            _heroTracer.endColor = Color.yellow;
+        }
+        _heroTracer.SetPosition(0, start);
+        _heroTracer.SetPosition(1, end);
+        _heroTracer.enabled = true;
+        _heroTracerUntil = Time.time + 0.15f;
+
+        var flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        flash.name = "ImpactoHeroe";
+        flash.transform.position = end;
+        flash.transform.localScale = Vector3.one * 0.36f;
+        flash.GetComponent<Renderer>().material = Unlit(Color.yellow);
+        Destroy(flash.GetComponent<Collider>());
+        Destroy(flash, 0.15f);
     }
 
     public void BossSmash(Vector3 handPos)
@@ -508,6 +562,9 @@ public class GameManager : MonoBehaviour
             }
             case "SHOOT" when MyRole == Role.Boss:
                 DamageBoss(ShotDamage);
+                break;
+            case "TRACE" when MyRole == Role.Boss && p.Length == 3:
+                ShowHeroTrace(NetUtil.ParseV(p[1]), NetUtil.ParseV(p[2]));
                 break;
             case "SMASH" when MyRole == Role.Hero && p.Length == 2:
                 _hero?.ShowSmash(NetUtil.ParseV(p[1]));
