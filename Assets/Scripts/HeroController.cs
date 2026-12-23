@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Heroe en movil: joystick tactil GRANDE y opaco en la mitad
-/// izquierda, arrastrar en la mitad derecha para mirar, boton
-/// DISPARO grande abajo a la derecha. Usa InputCompat, asi
-/// funciona con Active Input Handling = Input System Package.
+/// Heroe en movil EN TERCERA PERSONA: se ve el cuadrito cian
+/// (ojos, gorra y patitas) y la camara va detras y encima,
+/// suave. Joystick tactil GRANDE en la mitad izquierda,
+/// arrastrar en la derecha para girar la vista, boton DISPARO
+/// grande abajo a la derecha. Usa InputCompat, asi funciona
+/// con Active Input Handling = Input System Package.
 /// En el Editor: WASD + raton + clic.
 /// </summary>
 public class HeroController : MonoBehaviour
@@ -24,6 +26,8 @@ public class HeroController : MonoBehaviour
         new Dictionary<int, bool>();
     private LineRenderer _tracer;
     private float _tracerUntil;
+    private Transform _model, _legL, _legR;
+    private float _walkPhase;
 
     public void Init(GameManager game)
     {
@@ -38,9 +42,9 @@ public class HeroController : MonoBehaviour
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.45f, 0.75f, 0.95f);
         camGo.AddComponent<AudioListener>();
-        _camera = camGo.transform;
-        _camera.SetParent(_body, false);
-        _camera.localPosition = new Vector3(0f, 1.6f, 0f);
+        _camera = camGo.transform; // libre: tercera persona
+        BuildHeroModel();
+        PlaceCamera(true);
 
         var tracerGo = new GameObject("Disparo");
         _tracer = tracerGo.AddComponent<LineRenderer>();
@@ -57,6 +61,76 @@ public class HeroController : MonoBehaviour
         _tracer.startColor = Color.yellow;
         _tracer.endColor = Color.yellow;
         _tracer.enabled = false;
+    }
+
+    /// <summary>Cuadrito cian del heroe, visible en el movil.
+    /// Frente hacia +Z local (hacia donde mira/apunta).</summary>
+    private void BuildHeroModel()
+    {
+        _model = new GameObject("HeroeModelo").transform;
+        _model.SetParent(_body, false);
+        var cyan = new Color(0.05f, 0.75f, 0.95f);
+        MakePart("Cuerpo", new Vector3(0f, 0.85f, 0f),
+            new Vector3(0.8f, 1.1f, 0.8f), cyan);
+        MakePart("Cabeza", new Vector3(0f, 1.75f, 0f),
+            new Vector3(0.65f, 0.65f, 0.65f), new Color(1f, 0.85f, 0.3f));
+        MakePart("OjoIzq", new Vector3(-0.16f, 1.82f, 0.34f),
+            new Vector3(0.12f, 0.18f, 0.03f), Color.black);
+        MakePart("OjoDer", new Vector3(0.16f, 1.82f, 0.34f),
+            new Vector3(0.12f, 0.18f, 0.03f), Color.black);
+        // Gorra roja con visera hacia delante.
+        MakePart("Gorra", new Vector3(0f, 2.12f, 0f),
+            new Vector3(0.72f, 0.16f, 0.72f), new Color(0.9f, 0.15f, 0.15f));
+        MakePart("Visera", new Vector3(0f, 2.05f, 0.5f),
+            new Vector3(0.6f, 0.07f, 0.35f), new Color(0.9f, 0.15f, 0.15f));
+        // Bracitos a los lados.
+        MakePart("BrazoIzq", new Vector3(-0.52f, 0.95f, 0f),
+            new Vector3(0.22f, 0.7f, 0.22f), cyan);
+        MakePart("BrazoDer", new Vector3(0.52f, 0.95f, 0f),
+            new Vector3(0.22f, 0.7f, 0.22f), cyan);
+        _legL = MakePart("PiernaIzq", new Vector3(-0.22f, 0.15f, 0f),
+            new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f)).transform;
+        _legR = MakePart("PiernaDer", new Vector3(0.22f, 0.15f, 0f),
+            new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f)).transform;
+    }
+
+    private GameObject MakePart(string name, Vector3 pos, Vector3 size,
+        Color color)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        go.transform.SetParent(_model, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = size;
+        // CubitoSolido via Unlit: material seguro, nada rosado.
+        go.GetComponent<Renderer>().material = GameManager.Unlit(color);
+        Destroy(go.GetComponent<Collider>()); // no bloquear el disparo
+        return go;
+    }
+
+    /// <summary>Camara detras y encima del heroe, suave y sin
+    /// salir de la arena (no atraviesa los muros).</summary>
+    private void PlaceCamera(bool snap)
+    {
+        Vector3 target = _body.position + Vector3.up * 1.5f;
+        Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
+        Vector3 desired = target - rot * Vector3.forward * 3.8f
+                          + Vector3.up * 0.5f;
+        float lim = GameManager.ArenaHalf + 0.2f;
+        desired.x = Mathf.Clamp(desired.x, -lim, lim);
+        desired.z = Mathf.Clamp(desired.z, -lim, lim);
+        desired.y = Mathf.Max(desired.y, 0.5f);
+        if (snap)
+        {
+            _camera.position = desired;
+            _camera.rotation = rot;
+        }
+        else
+        {
+            float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
+            _camera.position = Vector3.Lerp(_camera.position, desired, k);
+            _camera.rotation = Quaternion.Slerp(_camera.rotation, rot, k);
+        }
     }
 
     private void Update()
@@ -78,7 +152,18 @@ public class HeroController : MonoBehaviour
             0f,
             Mathf.Clamp(_body.position.z + move.z,
                 -GameManager.ArenaHalf, GameManager.ArenaHalf));
-        _camera.localRotation = Quaternion.Euler(_pitch, _yaw, 0f);
+        // El cuadrito mira hacia donde apunta la vista y camina
+        // con las patitas cuando se mueve.
+        _body.rotation = Quaternion.Euler(0f, _yaw, 0f);
+        float speed = moveInput.magnitude;
+        _walkPhase += Time.deltaTime * (4f + 8f * speed);
+        float swing = Mathf.Sin(_walkPhase) * 35f * speed;
+        if (_legL != null) _legL.localRotation = Quaternion.Euler(swing, 0f, 0f);
+        if (_legR != null) _legR.localRotation = Quaternion.Euler(-swing, 0f, 0f);
+        if (_model != null)
+            _model.localPosition = Vector3.up *
+                (Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.08f * speed);
+        PlaceCamera(false);
 
         if (_tracer.enabled && Time.time > _tracerUntil)
             _tracer.enabled = false;
@@ -178,8 +263,9 @@ public class HeroController : MonoBehaviour
             if (hit.transform.root.name == "JefeAvatar")
                 _game.HeroShotBoss();
         }
-        Vector3 start = ray.origin + ray.direction * 0.5f +
-                        Vector3.down * 0.15f;
+        // El rayo sale de la manita del cuadrito, no de la camara.
+        Vector3 start = _body.position + Vector3.up * 1.1f +
+                        _body.right * 0.55f + _body.forward * 0.45f;
         _tracer.SetPosition(0, start);
         _tracer.SetPosition(1, end);
         _tracer.enabled = true;
