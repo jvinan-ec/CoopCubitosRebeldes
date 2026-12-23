@@ -34,44 +34,22 @@ public class GameManager : MonoBehaviour
     public float HeroHp { get; private set; } = HeroMaxHp;
     public string Winner { get; private set; } = "";
 
-    /// <summary>Material sin luz: colores solidos tal cual.
-    /// El Standard con luz fuerte y Gamma lavaba el rojo a rosa.</summary>
-    private static Material _baseMat;
+    /// <summary>Material de color solido para todo lo que crea el
+    /// codigo. Usa Assets/Resources/CubitoSolido.shader, que Unity
+    /// incluye siempre en la APK. No clonar el material por defecto
+    /// de una primitiva: su shader (Standard) no viaja y sale rosa.
+    /// </summary>
+    private static Shader _solidShader;
     public static Material Unlit(Color color)
     {
-        // NO usar Shader.Find: un shader que solo se busca por
-        // nombre puede no ir incluido en la APK (stripping) y
-        // Shader.Find devuelve null -> new Material(null) lanza
-        // excepcion en el primer frame y la app parece no
-        // arrancar (pantalla negra) en el movil. En su lugar se
-        // clona el material por defecto de una primitiva, que
-        // siempre va en la build, y se pinta con color+emision
-        // para que se vea solido (rojo rojo, no rosa).
-        if (_baseMat == null)
+        if (_solidShader == null)
+            _solidShader = Resources.Load<Shader>("CubitoSolido");
+        if (_solidShader == null)
         {
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            _baseMat = tmp.GetComponent<Renderer>().sharedMaterial;
-            Destroy(tmp);
+            Debug.LogError("Falta Resources/CubitoSolido.shader");
+            _solidShader = Shader.Find("Sprites/Default");
         }
-        var mat = new Material(_baseMat);
-        mat.color = color;
-        if (mat.HasProperty("_EmissionColor"))
-        {
-            mat.EnableKeyword("_EMISSION");
-            mat.SetColor("_EmissionColor", color);
-        }
-        return mat;
-    }
-
-    /// <summary>Color con volumen: poca emision, para que la luz
-    /// marque las caras. Con la emision de Unlit un blanco se veria
-    /// como una mancha plana.</summary>
-    private static Material Shaded(Color color)
-    {
-        var mat = Unlit(color);
-        if (mat.HasProperty("_EmissionColor"))
-            mat.SetColor("_EmissionColor", color * 0.2f);
-        return mat;
+        return new Material(_solidShader) { color = color };
     }
 
     private LanLink _link;
@@ -209,7 +187,7 @@ public class GameManager : MonoBehaviour
             tile.name = "Suelo";
             tile.transform.position = new Vector3(x * 2f + 1f, -0.05f, z * 2f + 1f);
             tile.transform.localScale = new Vector3(2f, 0.1f, 2f);
-            tile.GetComponent<Renderer>().material = Shaded(
+            tile.GetComponent<Renderer>().material = Unlit(
                 (x + z) % 2 == 0
                     ? new Color(0.50f, 0.33f, 0.19f)
                     : new Color(0.60f, 0.42f, 0.26f));
@@ -301,7 +279,7 @@ public class GameManager : MonoBehaviour
     {
         _bossAvatar = new GameObject("JefeAvatar");
         // Jefe blanco; ojos negros y corona amarilla para que resalte.
-        var white = new Color(0.93f, 0.93f, 0.93f);
+        var white = Color.white;
         _bossBody = MakeBox(_bossAvatar.transform, "Cuerpo",
             new Vector3(0f, 1.6f, 0f), new Vector3(1.9f, 2.6f, 1.4f), white).transform;
         _bossBody.gameObject.AddComponent<BoxCollider>();
@@ -317,9 +295,6 @@ public class GameManager : MonoBehaviour
             new Vector3(-1.4f, 1.6f, 0f), 0.55f, white).transform;
         _bossHandR = MakeSphere(_bossAvatar.transform, "ManoDer",
             new Vector3(1.4f, 1.6f, 0f), 0.55f, white).transform;
-        foreach (var part in new[] { _bossBody, _bossHead, _bossHandL,
-                     _bossHandR })
-            part.GetComponent<Renderer>().material = Shaded(white);
     }
 
     private static GameObject MakeBox(Transform parent, string name,
