@@ -43,7 +43,14 @@ public class HeroController : MonoBehaviour
         _tracer.positionCount = 2;
         _tracer.startWidth = 0.05f;
         _tracer.endWidth = 0.02f;
-        _tracer.material = GameManager.Unlit(Color.yellow); // sin Shader.Find (stripping)
+        // El material de GameManager.Unlit recibe luz y una linea no
+        // tiene normales (probable causa del rosado). Sprites/Default no usa
+        // luz y Unity lo incluye siempre en la APK (Always Included
+        // Shaders). Si faltara, se usa el material de antes.
+        var tracerShader = Shader.Find("Sprites/Default");
+        _tracer.material = tracerShader != null
+            ? new Material(tracerShader)
+            : GameManager.Unlit(Color.yellow);
         _tracer.startColor = Color.yellow;
         _tracer.endColor = Color.yellow;
         _tracer.enabled = false;
