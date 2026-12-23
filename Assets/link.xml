@@ -1,0 +1,13 @@
+<!-- CreatePrimitive anade un colisionador a cada figura. Unity quita de
+     la APK los que el codigo no nombra y salia en rojo "Can't add
+     component because class 'SphereCollider' doesn't exist!".
+     Esfera = SphereCollider, plano = MeshCollider,
+     cilindro (anillo del aplaston) = CapsuleCollider. -->
+<linker>
+    <assembly fullname="UnityEngine.PhysicsModule">
+        <type fullname="UnityEngine.BoxCollider" preserve="all" />
+        <type fullname="UnityEngine.SphereCollider" preserve="all" />
+        <type fullname="UnityEngine.CapsuleCollider" preserve="all" />
+        <type fullname="UnityEngine.MeshCollider" preserve="all" />
+    </assembly>
+</linker>
