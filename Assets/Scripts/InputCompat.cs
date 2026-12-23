@@ -17,6 +17,7 @@ public static class InputCompat
     {
         public int Id;
         public Vector2 Position;
+        public Vector2 StartPosition; // donde se apoyo el dedo
         public int Phase; // 0=empieza 1=se mueve/quieto 2=termina
     }
 
@@ -40,6 +41,7 @@ public static class InputCompat
                 {
                     Id = t.touchId.ReadValue(),
                     Position = t.position.ReadValue(),
+                    StartPosition = t.startPosition.ReadValue(),
                     Phase = p
                 });
             }
@@ -50,7 +52,7 @@ public static class InputCompat
             int p = t.phase == UnityEngine.TouchPhase.Began ? 0
                 : (t.phase == UnityEngine.TouchPhase.Ended ||
                    t.phase == UnityEngine.TouchPhase.Canceled) ? 2 : 1;
-            _touches.Add(new TouchInfo { Id = t.fingerId, Position = t.position, Phase = p });
+            _touches.Add(new TouchInfo { Id = t.fingerId, Position = t.position, StartPosition = t.rawPosition, Phase = p });
         }
 #endif
         return _touches;

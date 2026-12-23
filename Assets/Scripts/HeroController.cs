@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -18,6 +19,9 @@ public class HeroController : MonoBehaviour
     private Vector2 _joyOrigin, _joyValue;
     private int _joyTouchId = -1, _lookTouchId = -1;
     private Vector2 _lookLast;
+    // Dedos del frame anterior: id -> seguia apoyado.
+    private readonly Dictionary<int, bool> _knownTouches =
+        new Dictionary<int, bool>();
     private LineRenderer _tracer;
     private float _tracerUntil;
 
@@ -60,8 +64,9 @@ public class HeroController : MonoBehaviour
     {
         if (_body == null || _camera == null) return;
         var touches = InputCompat.GetTouches();
-        Vector2 moveInput = touches.Count > 0 ? UpdateTouch(touches)
-                                              : UpdateEditor();
+        // Siempre, aunque no haya dedos: asi se suelta el joystick.
+        Vector2 moveInput = UpdateTouch(touches);
+        if (touches.Count == 0) moveInput = UpdateEditor();
 
         Vector3 forward = Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward;
         Vector3 right = Quaternion.Euler(0f, _yaw, 0f) * Vector3.right;
@@ -79,55 +84,77 @@ public class HeroController : MonoBehaviour
             _tracer.enabled = false;
     }
 
-    private Vector2 UpdateTouch(System.Collections.Generic.List<InputCompat.TouchInfo> touches)
+    /// <summary>
+    /// Input System solo guarda el ULTIMO estado de cada dedo: si en
+    /// un mismo frame se apoya y se mueve, "empieza" no se llega a
+    /// ver; si se levanta y otro dedo ocupa su sitio, tampoco se ve
+    /// "termina"; y un dedo quieto repite "empieza" varios frames.
+    /// Por eso aqui un dedo es nuevo si su id no estaba antes, y
+    /// esta suelto si ya no aparece, sin depender de esas fases.
+    /// </summary>
+    private Vector2 UpdateTouch(List<InputCompat.TouchInfo> touches)
     {
+        // Soltar primero joystick/mirada si su dedo ya no esta.
+        if (!IsDown(touches, _joyTouchId))
+        {
+            _joyTouchId = -1;
+            _joyValue = Vector2.zero;
+        }
+        if (!IsDown(touches, _lookTouchId)) _lookTouchId = -1;
+
         foreach (var t in touches)
         {
-            bool leftHalf = t.Position.x < Screen.width * 0.5f;
-            bool fireZone = t.Position.x > Screen.width * 0.72f &&
-                            t.Position.y < Screen.height * 0.38f;
-            if (t.Phase == 0)
+            bool down = t.Phase != 2;
+            bool isNew = !_knownTouches.TryGetValue(t.Id, out bool wasDown) ||
+                         (down && !wasDown);
+            if (isNew) BeginTouch(t, down);
+            if (!down) continue;
+
+            if (t.Id == _joyTouchId)
             {
-                if (fireZone) Shoot();
-                else if (leftHalf && _joyTouchId < 0)
-                {
-                    _joyTouchId = t.Id;
-                    _joyOrigin = t.Position;
-                    _joyValue = Vector2.zero;
-                }
-                else if (_lookTouchId < 0)
-                {
-                    _lookTouchId = t.Id;
-                    _lookLast = t.Position;
-                }
+                Vector2 delta = (t.Position - _joyOrigin) /
+                                (Screen.height * 0.16f);
+                _joyValue = Vector2.ClampMagnitude(delta, 1f);
             }
-            else if (t.Phase == 1)
+            else if (t.Id == _lookTouchId)
             {
-                if (t.Id == _joyTouchId)
-                {
-                    Vector2 delta = (t.Position - _joyOrigin) /
-                                    (Screen.height * 0.16f);
-                    _joyValue = Vector2.ClampMagnitude(delta, 1f);
-                }
-                else if (t.Id == _lookTouchId)
-                {
-                    Vector2 d = t.Position - _lookLast;
-                    _lookLast = t.Position;
-                    _yaw += d.x * 0.25f;
-                    _pitch = Mathf.Clamp(_pitch - d.y * 0.25f, -60f, 60f);
-                }
-            }
-            else
-            {
-                if (t.Id == _joyTouchId)
-                {
-                    _joyTouchId = -1;
-                    _joyValue = Vector2.zero;
-                }
-                if (t.Id == _lookTouchId) _lookTouchId = -1;
+                Vector2 d = t.Position - _lookLast;
+                _lookLast = t.Position;
+                _yaw += d.x * 0.25f;
+                _pitch = Mathf.Clamp(_pitch - d.y * 0.25f, -60f, 60f);
             }
         }
+
+        _knownTouches.Clear();
+        foreach (var t in touches) _knownTouches[t.Id] = t.Phase != 2;
         return _joyValue;
+    }
+
+    private void BeginTouch(InputCompat.TouchInfo t, bool down)
+    {
+        Vector2 start = t.StartPosition;
+        bool fireZone = start.x > Screen.width * 0.72f &&
+                        start.y < Screen.height * 0.38f;
+        if (fireZone) Shoot(); // tambien un toque rapidisimo
+        else if (!down) return;
+        else if (start.x < Screen.width * 0.5f)
+        {
+            if (_joyTouchId >= 0) return;
+            _joyTouchId = t.Id;
+            _joyOrigin = start;
+        }
+        else if (_lookTouchId < 0)
+        {
+            _lookTouchId = t.Id;
+            _lookLast = start;
+        }
+    }
+
+    private static bool IsDown(List<InputCompat.TouchInfo> touches, int id)
+    {
+        foreach (var t in touches)
+            if (t.Id == id && t.Phase != 2) return true;
+        return false;
     }
 
     private Vector2 UpdateEditor()
