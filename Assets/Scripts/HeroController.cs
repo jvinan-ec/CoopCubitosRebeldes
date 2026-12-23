@@ -43,7 +43,7 @@ public class HeroController : MonoBehaviour
         _tracer.positionCount = 2;
         _tracer.startWidth = 0.05f;
         _tracer.endWidth = 0.02f;
-        _tracer.material = new Material(Shader.Find("Sprites/Default"));
+        _tracer.material = GameManager.Unlit(Color.yellow); // sin Shader.Find (stripping)
         _tracer.startColor = Color.yellow;
         _tracer.endColor = Color.yellow;
         _tracer.enabled = false;
@@ -51,6 +51,7 @@ public class HeroController : MonoBehaviour
 
     private void Update()
     {
+        if (_body == null || _camera == null) return;
         var touches = InputCompat.GetTouches();
         Vector2 moveInput = touches.Count > 0 ? UpdateTouch(touches)
                                               : UpdateEditor();

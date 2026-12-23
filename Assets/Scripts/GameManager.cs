@@ -36,12 +36,30 @@ public class GameManager : MonoBehaviour
 
     /// <summary>Material sin luz: colores solidos tal cual.
     /// El Standard con luz fuerte y Gamma lavaba el rojo a rosa.</summary>
+    private static Material _baseMat;
     public static Material Unlit(Color color)
     {
-        var shader = Shader.Find("Unlit/Color");
-        if (shader == null) shader = Shader.Find("Standard");
-        var mat = new Material(shader);
+        // NO usar Shader.Find: un shader que solo se busca por
+        // nombre puede no ir incluido en la APK (stripping) y
+        // Shader.Find devuelve null -> new Material(null) lanza
+        // excepcion en el primer frame y la app parece no
+        // arrancar (pantalla negra) en el movil. En su lugar se
+        // clona el material por defecto de una primitiva, que
+        // siempre va en la build, y se pinta con color+emision
+        // para que se vea solido (rojo rojo, no rosa).
+        if (_baseMat == null)
+        {
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _baseMat = tmp.GetComponent<Renderer>().sharedMaterial;
+            Destroy(tmp);
+        }
+        var mat = new Material(_baseMat);
         mat.color = color;
+        if (mat.HasProperty("_EmissionColor"))
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", color);
+        }
         return mat;
     }
 
@@ -59,7 +77,8 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
-        BuildArena();
+        try { BuildArena(); }
+        catch (System.Exception e) { Debug.LogError("Arena: " + e); }
         _link = gameObject.AddComponent<LanLink>();
         _link.OnMessage += HandleMessage;
         StartCoroutine(DecideRole());

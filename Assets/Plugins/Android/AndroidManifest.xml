@@ -30,17 +30,25 @@
             android:screenOrientation="fullSensor"
             android:launchMode="singleTask"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
-            android:hardwareAccelerated="false"
+            android:hardwareAccelerated="true"
             android:exported="true">
+            <!-- Movil: lanzador normal. Quest: categoria VR.
+                 Filtros separados para que el telefono arranque
+                 como app normal y las Quest como VR inmersiva. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
                 <category android:name="com.oculus.intent.category.VR" />
             </intent-filter>
             <meta-data android:name="unityplayer.UnityActivity"
                 android:value="true" />
             <meta-data android:name="android.app.lib_name"
                 android:value="main" />
+            <meta-data android:name="unityplayer.SkipPermissionsDialog"
+                android:value="true" />
         </activity>
 
         <meta-data android:name="com.oculus.supportedDevices"

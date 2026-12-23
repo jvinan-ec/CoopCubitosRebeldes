@@ -44,13 +44,20 @@ public class LanLink : MonoBehaviour
     {
         IsHost = false;
         Open(new IPEndPoint(IPAddress.Any, 0));
-        _udp.EnableBroadcast = true;
+        if (_udp != null) _udp.EnableBroadcast = true;
         Status = "Buscando al jefe en la WiFi...";
     }
 
     private void Open(IPEndPoint local)
     {
-        _udp = new UdpClient(local);
+        try { _udp = new UdpClient(local); }
+        catch (System.Exception e)
+        {
+            // Sin red no se cae la app: se juega sin conexion.
+            Debug.LogError("LanLink: " + e.Message);
+            Status = "Sin red: " + e.Message;
+            return;
+        }
         _running = true;
         _thread = new Thread(ReceiveLoop) { IsBackground = true };
         _thread.Start();
@@ -123,7 +130,7 @@ public class LanLink : MonoBehaviour
         try
         {
             byte[] data = Encoding.UTF8.GetBytes(msg);
-            _udp.Send(data, data.Length, to);
+            _udp?.Send(data, data.Length, to);
         }
         catch (SocketException)
         {
