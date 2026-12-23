@@ -74,13 +74,41 @@ public class GameManager : MonoBehaviour
     private float _nextPosSync;
     private float _smashCooldownUntil;
     private float _shotCooldownUntil;
+    private GameObject _bootCamera;
+    private string _bootError = "";
+
+    private void Awake()
+    {
+        // Capturar cualquier error de arranque y ensenarlo en
+        // pantalla (movil) en vez de cerrarse sin decir por que.
+        Application.logMessageReceived += OnLog;
+        // Camara inmediata: nunca pantalla negra sin camara
+        // mientras se decide el rol (~1 s). Se quita al crear
+        // la camara del heroe/jefe.
+        _bootCamera = new GameObject("CamaraArranque");
+        var cam = _bootCamera.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.45f, 0.75f, 0.95f);
+        _bootCamera.transform.position = new Vector3(0f, 2f, 8f);
+        _bootCamera.transform.LookAt(Vector3.zero);
+    }
+
+    private void OnLog(string condition, string stack, LogType type)
+    {
+        if (type == LogType.Error || type == LogType.Exception)
+            _bootError = condition;
+    }
 
     private void Start()
     {
         try { BuildArena(); }
         catch (System.Exception e) { Debug.LogError("Arena: " + e); }
-        _link = gameObject.AddComponent<LanLink>();
-        _link.OnMessage += HandleMessage;
+        try
+        {
+            _link = gameObject.AddComponent<LanLink>();
+            _link.OnMessage += HandleMessage;
+        }
+        catch (System.Exception e) { Debug.LogError("Red: " + e); }
         StartCoroutine(DecideRole());
     }
 
@@ -132,6 +160,16 @@ public class GameManager : MonoBehaviour
     {
         if (MyRole != Role.None) return;
         MyRole = role;
+        try { ChooseRoleInner(role); }
+        catch (System.Exception e)
+        {
+            Debug.LogError("Rol " + role + ": " + e);
+        }
+        if (_bootCamera != null) Destroy(_bootCamera);
+    }
+
+    private void ChooseRoleInner(Role role)
+    {
         if (role == Role.Boss)
         {
             _boss = gameObject.AddComponent<BossController>();
@@ -300,7 +338,7 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        if (MyRole == Role.None) return;
+        if (MyRole == Role.None || _link == null) return;
 
         if (CurrentPhase == Phase.Waiting && _link.Connected)
             CurrentPhase = Phase.Playing;
@@ -494,8 +532,22 @@ public class GameManager : MonoBehaviour
     {
         if (XRSettings.isDeviceActive) return; // nada de ventana 2D en VR
         if (MyRole == Role.Boss) return; // el jefe NUNCA ve UI 2D
+        if (_bootError.Length > 0)
+        {
+            var err = new GUIStyle(GUI.skin.label)
+            { fontSize = (int)(Screen.height * 0.03f) };
+            GUI.color = Color.red;
+            GUI.Label(new Rect(20, Screen.height * 0.75f,
+                Screen.width - 40, Screen.height * 0.24f),
+                "ERROR: " + _bootError, err);
+            GUI.color = Color.white;
+        }
         if (MyRole == Role.None)
         {
+            var wait = new GUIStyle(GUI.skin.label)
+            { fontSize = (int)(Screen.height * 0.04f) };
+            GUI.Label(new Rect(20, 20, Screen.width - 40, 60),
+                "Cubitos Rebeldes: arrancando...", wait);
 #if UNITY_EDITOR
             GUI.Label(new Rect(20, 20, 500, 30),
                 "Cubitos Rebeldes - elige rol (solo Editor):");
@@ -511,7 +563,7 @@ public class GameManager : MonoBehaviour
             var style = new GUIStyle(GUI.skin.label)
             { fontSize = (int)(Screen.height * 0.035f) };
             GUI.Label(new Rect(20, 20, Screen.width - 40, 60),
-                $"{_link.Status}   JEFE {BossHp:0}/{BossMaxHp:0}   " +
+                $"{(_link != null ? _link.Status : "Sin red")}   JEFE {BossHp:0}/{BossMaxHp:0}   " +
                 $"TU VIDA {HeroHp:0}/{HeroMaxHp:0}", style);
             if (CurrentPhase == Phase.Finished)
                 GUI.Label(new Rect(20, 80, Screen.width - 40, 60),

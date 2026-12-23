@@ -65,13 +65,19 @@ Causas probables y arreglos en el código:
   y Gamma lo lavaba a rosa), tamaño moderado, y pose por dos
   vías: InputDevices (XRNode) e Input System XRController.
   El cartel 3D dice **MANDOS: OK** o **MANDOS SIN POSE**.
-- **Ventana negra:** nada de OnGUI para el jefe nunca, y nuevo
-  `Assets/Plugins/Android/AndroidManifest.xml` con categoría
-  `com.oculus.intent.category.VR` + supportedDevices Quest
-  para arrancar inmersivo, no como panel. Unity 6: actividad
-  `UnityPlayerGameActivity` (GameActivity por defecto); si
-  cambiaste Application Entry Point a "Activity", edita ese
-  nombre en el manifest.
+- **Ventana negra / cierre al abrir (2026-12-23):** nada de
+  OnGUI para el jefe nunca. El manifest custom que añadimos
+  (`Assets/Plugins/Android/AndroidManifest.xml`, actividad
+  GameActivity) hacía que la APK **móvil se cerrara al abrir**
+  (compilaba e instalaba bien): si el Application Entry Point
+  de tu PC no coincide con la actividad del manifest, Android
+  mata la app al instante. **Retirado**: no hay manifest custom;
+  Unity genera el suyo según tus ajustes y **Meta Quest
+  Support** (OpenXR) inyecta la categoría VR al compilar para
+  Quest. No vuelvas a añadir manifest custom sin comprobar
+  antes el entry point. Además: cámara de arranque inmediata
+  y cualquier error de inicio se pinta en rojo en pantalla en
+  el móvil, para no cerrarse sin decir por qué.
 - Colores de arena/avatares en Unlit: se ven tal cual.
 
 ### Checklist completo en el clon Coop (rehacer en tu PC)
