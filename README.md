@@ -157,6 +157,41 @@ Confirmados en tu PC el 2026-12-22:
    para la revancha.
 7. Cuéntame qué ves y qué falla (foto si puedes).
 
+## Menú de inicio (rama `nico/menu-inicio`)
+
+Al abrir el juego sale primero el menú **CUBITOS REBELDES**
+con tres botones grandes, en el móvil y en Quest:
+
+- **JUGAR** — empieza la partida como hasta ahora (móvil
+  héroe / Quest jefe, misma WiFi). Hay que darle en los dos
+  aparatos; la conexión se prepara ya con el menú abierto.
+- **OPCIONES** — sensibilidad de mirada del móvil (se guarda)
+  y aviso de misma WiFi, con **VOLVER**.
+- **SALIR** — cierra la aplicación.
+
+En el móvil los botones son táctiles. En Quest es un panel 3D
+inmersivo delante de ti (nada de ventana 2D): mira un botón
+para iluminarlo y pulsa el gatillo de cualquier mando.
+
+### Cómo probarlo
+
+1. En tu carpeta del proyecto, cambia a la rama
+   `nico/menu-inicio` (TortoiseGit → Switch/Checkout) y haz
+   pull. Ojo: es una rama aparte de `main` y de la rama local
+   de Claude; no la mezcles aún.
+2. Cierra y reabre Unity para que importe `MainMenu.cs`.
+   Scene List con **Main** marcada, como siempre.
+3. APK móvil: Android con **OpenXR desmarcado** → Build and
+   Run. Debe salir el menú; prueba OPCIONES (mueve la
+   sensibilidad), VOLVER y JUGAR (joystick y DISPARO como
+   antes). SALIR cierra la app.
+4. APK Quest: Android con **OpenXR marcado** + **Meta Quest
+   Support** marcado + perfil Touch Plus → compila e instala.
+   Al entrar, panel del menú delante: mira JUGAR (se ilumina)
+   y pulsa el gatillo. Sin ventana negra ni panel 2D.
+5. Partida completa: JUGAR en los dos, misma WiFi, vidas
+   Jefe 300 / Héroe 100 como antes.
+
 ## Si algo falla
 
 - **Manos quietas delante de ti:** los mandos no dan pose;
@@ -184,6 +219,9 @@ móvil + Quest, VR como impostor y móviles como buenos.
   manos/mandos, aplastón).
 - `Assets/Scripts/HeroController.cs` — héroe móvil (joystick,
   disparo).
+- `Assets/Scripts/MainMenu.cs` — menú de inicio
+  JUGAR/OPCIONES/SALIR (móvil táctil, Quest panel 3D con
+  mirada + gatillo).
 - `Assets/Scripts/InputCompat.cs` — entrada Input System nuevo
   y antiguo.
 - `Assets/Scripts/LanLink.cs` — red local UDP (puerto 47831).

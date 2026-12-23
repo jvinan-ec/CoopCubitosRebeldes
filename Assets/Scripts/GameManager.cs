@@ -109,6 +109,8 @@ public class GameManager : MonoBehaviour
             _link.OnMessage += HandleMessage;
         }
         catch (System.Exception e) { Debug.LogError("Red: " + e); }
+        // Menu de inicio (JUGAR/OPCIONES/SALIR) en los dos aparatos.
+        gameObject.AddComponent<MainMenu>().Init(this);
         StartCoroutine(DecideRole());
     }
 
@@ -339,6 +341,7 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         if (MyRole == Role.None || _link == null) return;
+        if (MainMenu.IsOpen) return; // menu abierto: aun no se juega
 
         if (CurrentPhase == Phase.Waiting && _link.Connected)
             CurrentPhase = Phase.Playing;
@@ -405,6 +408,7 @@ public class GameManager : MonoBehaviour
 
     public void HeroShotBoss()
     {
+        if (MainMenu.IsOpen) return;
         if (CurrentPhase != Phase.Playing) return;
         if (Time.time < _shotCooldownUntil) return;
         _shotCooldownUntil = Time.time + 0.25f;
@@ -413,6 +417,7 @@ public class GameManager : MonoBehaviour
 
     public void BossSmash(Vector3 handPos)
     {
+        if (MainMenu.IsOpen) return;
         if (MyRole != Role.Boss) return;
         // Aviso visual tambien en Quest: anillo donde golpeo.
         ShowSmashRing(handPos);
@@ -542,6 +547,7 @@ public class GameManager : MonoBehaviour
                 "ERROR: " + _bootError, err);
             GUI.color = Color.white;
         }
+        if (MainMenu.IsOpen) return; // el menu tapa el HUD
         if (MyRole == Role.None)
         {
             var wait = new GUIStyle(GUI.skin.label)
