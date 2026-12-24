@@ -26,6 +26,7 @@ public class GameManager : MonoBehaviour
     public const float ShotDamage = 10f;
     public const float SmashDamage = 20f;
     public const float SmashRadius = 4f;
+    public const float SmashWarnSeconds = 0.7f;
     public const float ArenaHalf = 9f;
 
     public Role MyRole { get; private set; } = Role.None;
@@ -462,37 +463,106 @@ public class GameManager : MonoBehaviour
         Destroy(flash, 0.15f);
     }
 
+    /// <summary>Golpe del jefe contra el suelo, con aviso:
+    /// al golpear aparece un circulo rojo en el punto de impacto
+    /// durante SmashWarnSeconds (visible en Quest y en movil por
+    /// red) y solo al caer hace dano, si el heroe sigue dentro.
+    /// Si el heroe sale del circulo, esquiva y no recibe dano.
+    /// El dano lo decide el host (Quest) en el momento del
+    /// impacto, con la ultima posicion conocida del heroe.
+    /// </summary>
     public void BossSmash(Vector3 handPos)
     {
         if (MainMenu.IsOpen) return;
         if (MyRole != Role.Boss) return;
-        // Aviso visual tambien en Quest: anillo donde golpeo.
-        ShowSmashRing(handPos);
-        if (CurrentPhase != Phase.Playing) return;
+        Vector3 impact = new Vector3(
+            Mathf.Clamp(handPos.x, -ArenaHalf, ArenaHalf), 0f,
+            Mathf.Clamp(handPos.z, -ArenaHalf, ArenaHalf));
+        if (CurrentPhase != Phase.Playing)
+        {
+            ShowSmashWave(impact);
+            return;
+        }
         if (Time.time < _smashCooldownUntil) return;
-        _smashCooldownUntil = Time.time + 1.2f;
-        _link.Send("SMASH|" + NetUtil.V(handPos));
+        _smashCooldownUntil =
+            Time.time + SmashWarnSeconds + 1.2f;
+        _link.Send("SMASH_WARN|" + NetUtil.V(impact));
+        StartCoroutine(SmashImpact(impact));
+    }
+
+    private IEnumerator SmashImpact(Vector3 impact)
+    {
+        ShowSmashWarning(impact);
+        yield return new WaitForSeconds(SmashWarnSeconds);
+        _link.Send("SMASH|" + NetUtil.V(impact));
+        ShowSmashWave(impact);
+        if (CurrentPhase != Phase.Playing) yield break;
         if (_heroAvatar != null)
         {
             Vector3 heroPos = _heroAvatar.transform.position;
             float dist = Vector2.Distance(
-                new Vector2(handPos.x, handPos.z),
+                new Vector2(impact.x, impact.z),
                 new Vector2(heroPos.x, heroPos.z));
             if (dist <= SmashRadius) DamageHero(SmashDamage);
         }
     }
 
-    private void ShowSmashRing(Vector3 pos)
+    /// <summary>Circulo rojo de aviso en el suelo, pulsante,
+    /// del tamano exacto del area de dano.</summary>
+    private void ShowSmashWarning(Vector3 pos)
+    {
+        var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        disc.name = "AvisoGolpeJefe";
+        disc.transform.position = new Vector3(pos.x, 0.04f, pos.z);
+        disc.transform.localScale = new Vector3(
+            SmashRadius * 2f, 0.04f, SmashRadius * 2f);
+        var mat = Unlit(new Color(1f, 0.15f, 0.1f));
+        disc.GetComponent<Renderer>().material = mat;
+        Destroy(disc.GetComponent<Collider>());
+        StartCoroutine(PulseWarning(disc, mat));
+    }
+
+    private IEnumerator PulseWarning(GameObject disc, Material mat)
+    {
+        float t = 0f;
+        while (t < SmashWarnSeconds && disc != null)
+        {
+            float k = 0.65f + 0.35f *
+                Mathf.Abs(Mathf.Sin(t * 14f));
+            mat.color = new Color(k, 0.12f * k, 0.08f * k);
+            t += Time.deltaTime;
+            yield return null;
+        }
+        if (disc != null) Destroy(disc);
+    }
+
+    /// <summary>Onda del impacto: anillo naranja que crece
+    /// desde el centro hasta el radio de dano y desaparece.</summary>
+    private void ShowSmashWave(Vector3 pos)
     {
         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         ring.name = "AplastonJefe";
         ring.transform.position = new Vector3(pos.x, 0.06f, pos.z);
-        ring.transform.localScale = new Vector3(
-            SmashRadius * 2f, 0.06f, SmashRadius * 2f);
+        ring.transform.localScale = new Vector3(0.4f, 0.06f, 0.4f);
         ring.GetComponent<Renderer>().material =
             Unlit(new Color(1f, 0.45f, 0.1f));
         Destroy(ring.GetComponent<Collider>());
-        Destroy(ring, 0.45f);
+        StartCoroutine(ExpandWave(ring));
+    }
+
+    private IEnumerator ExpandWave(GameObject ring)
+    {
+        float t = 0f;
+        const float dur = 0.4f;
+        while (t < dur && ring != null)
+        {
+            float d = Mathf.Lerp(0.4f, SmashRadius * 2f, t / dur);
+            ring.transform.localScale =
+                new Vector3(d, 0.06f, d);
+            t += Time.deltaTime;
+            yield return null;
+        }
+        if (ring != null) Destroy(ring);
     }
 
     private void DamageBoss(float dmg)
@@ -566,8 +636,11 @@ public class GameManager : MonoBehaviour
             case "TRACE" when MyRole == Role.Boss && p.Length == 3:
                 ShowHeroTrace(NetUtil.ParseV(p[1]), NetUtil.ParseV(p[2]));
                 break;
+            case "SMASH_WARN" when MyRole == Role.Hero && p.Length == 2:
+                ShowSmashWarning(NetUtil.ParseV(p[1]));
+                break;
             case "SMASH" when MyRole == Role.Hero && p.Length == 2:
-                _hero?.ShowSmash(NetUtil.ParseV(p[1]));
+                ShowSmashWave(NetUtil.ParseV(p[1]));
                 break;
             case "STATE" when MyRole == Role.Hero && p.Length == 5:
                 BossHp = NetUtil.ParseF(p[1]);
