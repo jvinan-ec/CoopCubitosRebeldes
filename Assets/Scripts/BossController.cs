@@ -35,6 +35,10 @@ public class BossController : MonoBehaviour
     public Vector3 HeadPos { get; private set; } = new Vector3(0, 1.7f, -4);
     public Vector3 HandLPos { get; private set; } = new Vector3(-0.4f, 1.2f, -3.4f);
     public Vector3 HandRPos { get; private set; } = new Vector3(0.4f, 1.2f, -3.4f);
+    // Rotacion mundial de cada mando: la usa el puntero laser
+    // del menu (MainMenu) para saber hacia donde apunta.
+    public Quaternion HandLRot { get; private set; } = Quaternion.identity;
+    public Quaternion HandRRot { get; private set; } = Quaternion.identity;
     public bool TriggerPressed { get; private set; }
     public bool LeftTracked { get; private set; }
     public bool RightTracked { get; private set; }
@@ -172,6 +176,8 @@ public class BossController : MonoBehaviour
         HeadPos = _camera.position;
         HandLPos = _handL.position;
         HandRPos = _handR.position;
+        HandLRot = _handL.rotation;
+        HandRRot = _handR.rotation;
         Diag = (LeftTracked && RightTracked)
             ? "MANDOS: OK"
             : "MANDOS SIN POSE: revisa Touch Plus en OpenXR";

@@ -15,8 +15,12 @@ using UnityEngine.XR;
 /// Movil/Editor: botones tactiles grandes con OnGUI (sin Canvas
 /// ni materiales: nada puede salir magenta).
 /// Quest: panel 3D inmersivo delante del jefe, sin ventana 2D.
-/// Se apunta mirando el boton (se ilumina) y se pulsa el
-/// gatillo de cualquier mando. Los textos son TextMesh (fuente
+/// Se apunta con el mando: linea laser desde cada mano con un
+/// punto donde toca el panel, como el menu original de Quest;
+/// el boton apuntado se ilumina y el gatillo de esa mano lo
+/// pulsa. Si ningun mando apunta al panel, queda el respaldo
+/// de mirar el boton y pulsar cualquier gatillo. Los textos
+/// son TextMesh (fuente
 /// por defecto, siempre en la build) y las placas usan el
 /// material Sprites/Default sin luz, el mismo que arreglo el
 /// laser amarillo; si ese shader no estuviera, se cae al
@@ -40,10 +44,13 @@ public class MainMenu : MonoBehaviour
     private bool _vrBuilt;          // panel 3D ya creado
     private bool _vrPlaced;         // panel ya puesto delante
     private float _bossSince = -1f; // cuando se supo el rol jefe
-    private bool _prevTrigger;
     private GameObject _vrRoot;
     private Transform _bossDecor, _heroDecor;
     private TextMesh _vrInfo;
+    // Punteros laser de los mandos (solo con el menu abierto).
+    private LineRenderer _laserL, _laserR;
+    private GameObject _dotL, _dotR;
+    private bool _prevTriggerL, _prevTriggerR;
 
     private struct VrButton
     {
@@ -73,6 +80,7 @@ public class MainMenu : MonoBehaviour
         IsOpen = false;
         if (_vrRoot != null) Destroy(_vrRoot);
         _vrRoot = null;
+        DestroyPointers(); // en partida el laser no estorba
         enabled = false; // el menu ya no pinta ni escucha
     }
 
@@ -118,8 +126,16 @@ public class MainMenu : MonoBehaviour
         if (_heroDecor != null)
             _heroDecor.localPosition = new Vector3(1.45f, -0.25f - bob, 0f);
 
-        // Mirar un boton lo ilumina; gatillo lo pulsa.
-        int hovered = GazeButton();
+        // Puntero laser de cada mando: linea + punto en el panel.
+        // El boton que apunta un mando se ilumina y el gatillo de
+        // ESA mano lo pulsa. Si ningun mando toca el panel, vale
+        // el respaldo de antes: mirar el boton + cualquier gatillo.
+        EnsurePointers();
+        int hoverL = UpdatePointer(true);
+        int hoverR = UpdatePointer(false);
+        int hovered = hoverR >= 0 ? hoverR : hoverL;
+        bool pointerActive = hovered >= 0;
+        if (!pointerActive) hovered = GazeButton();
         for (int i = 0; i < _vrButtons.Count; i++)
         {
             var b = _vrButtons[i];
@@ -131,25 +147,125 @@ public class MainMenu : MonoBehaviour
                 b.Plate.transform.localScale = new Vector3(
                     BtnW, BtnH, 0.06f) * (i == hovered ? 1.07f : 1f);
         }
-        bool trigger = TriggerDown();
-        if (trigger && !_prevTrigger && hovered >= 0)
+        bool trigL = HandTrigger(XRNode.LeftHand);
+        bool trigR = HandTrigger(XRNode.RightHand);
+        bool pressed;
+        if (hoverR >= 0) pressed = trigR && !_prevTriggerR;
+        else if (hoverL >= 0) pressed = trigL && !_prevTriggerL;
+        else pressed = (trigL && !_prevTriggerL) ||
+                       (trigR && !_prevTriggerR);
+        _prevTriggerL = trigL;
+        _prevTriggerR = trigR;
+        if (pressed && hovered >= 0)
             _vrButtons[hovered].Action?.Invoke();
-        _prevTrigger = trigger;
     }
 
-    private static bool TriggerDown()
+    private static bool HandTrigger(XRNode node)
     {
-        foreach (var node in new[] { XRNode.RightHand, XRNode.LeftHand })
+        var dev = InputDevices.GetDeviceAtXRNode(node);
+        if (!dev.isValid) return false;
+        if (dev.TryGetFeatureValue(CommonUsages.triggerButton,
+                out bool t) && t)
+            return true;
+        return dev.TryGetFeatureValue(CommonUsages.primaryButton,
+            out bool p) && p;
+    }
+
+    private void EnsurePointers()
+    {
+        if (_laserL != null) return;
+        _laserL = MakeLaser("PunteroIzq", out _dotL);
+        _laserR = MakeLaser("PunteroDer", out _dotR);
+    }
+
+    private static LineRenderer MakeLaser(string name, out GameObject dot)
+    {
+        var go = new GameObject(name);
+        var line = go.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.positionCount = 2;
+        line.startWidth = 0.012f;
+        line.endWidth = 0.006f;
+        // Amarillo claro sin luz, material seguro (nada rosado).
+        line.material = PlateMaterial(new Color(1f, 0.9f, 0.25f));
+        line.startColor = line.endColor = new Color(1f, 0.9f, 0.25f);
+        line.enabled = false;
+        dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        dot.name = name + "Punto";
+        dot.transform.localScale = Vector3.one * 0.045f;
+        dot.GetComponent<Renderer>().material =
+            PlateMaterial(new Color(1f, 0.95f, 0.4f));
+        Destroy(dot.GetComponent<Collider>());
+        dot.SetActive(false);
+        return line;
+    }
+
+    private void DestroyPointers()
+    {
+        if (_laserL != null) Destroy(_laserL.gameObject);
+        if (_laserR != null) Destroy(_laserR.gameObject);
+        if (_dotL != null) Destroy(_dotL);
+        if (_dotR != null) Destroy(_dotR);
+        _laserL = _laserR = null;
+        _dotL = _dotR = null;
+    }
+
+    /// <summary>Dibuja el laser de una mano y devuelve el boton
+    /// apuntado, o -1 si el rayo no toca ningun boton. El punto
+    /// se ve donde el rayo toca el panel, aunque sea fuera de
+    /// los botones, para saber donde se esta senalando.</summary>
+    private int UpdatePointer(bool left)
+    {
+        var line = left ? _laserL : _laserR;
+        var dot = left ? _dotL : _dotR;
+        var boss = _game != null ? _game.Boss : null;
+        bool tracked = boss != null &&
+            (left ? boss.LeftTracked : boss.RightTracked);
+        if (line == null || !tracked || _vrRoot == null)
         {
-            var dev = InputDevices.GetDeviceAtXRNode(node);
-            if (dev.isValid &&
-                dev.TryGetFeatureValue(CommonUsages.triggerButton, out bool t) && t)
-                return true;
-            if (dev.isValid &&
-                dev.TryGetFeatureValue(CommonUsages.primaryButton, out bool p) && p)
-                return true;
+            if (line != null) line.enabled = false;
+            if (dot != null) dot.SetActive(false);
+            return -1;
         }
-        return false;
+        Vector3 origin = left ? boss.HandLPos : boss.HandRPos;
+        Quaternion rot = left ? boss.HandLRot : boss.HandRRot;
+        Vector3 dir = rot * Vector3.forward;
+        Vector3 start = origin + dir * 0.12f;
+
+        // Interseccion con el plano del panel (z local = 0.06,
+        // justo delante de las placas), matematica pura.
+        Vector3 o = _vrRoot.transform.InverseTransformPoint(start);
+        Vector3 d = _vrRoot.transform.InverseTransformDirection(dir);
+        int hovered = -1;
+        Vector3 end = start + dir * 3.5f;
+        bool onPanel = false;
+        if (Mathf.Abs(d.z) > 0.0001f)
+        {
+            float t = (0.06f - o.z) / d.z;
+            if (t > 0f)
+            {
+                Vector3 hit = o + d * t;
+                if (Mathf.Abs(hit.x) <= 1.35f &&
+                    Mathf.Abs(hit.y) <= 1.25f)
+                {
+                    onPanel = true;
+                    end = _vrRoot.transform.TransformPoint(hit);
+                    for (int i = 0; i < _vrButtons.Count; i++)
+                    {
+                        if (Mathf.Abs(hit.x) <= BtnW * 0.5f &&
+                            Mathf.Abs(hit.y - _vrButtons[i].LocalY)
+                                <= BtnH * 0.5f)
+                            hovered = i;
+                    }
+                }
+            }
+        }
+        line.enabled = true;
+        line.SetPosition(0, start);
+        line.SetPosition(1, end);
+        dot.SetActive(onPanel);
+        if (onPanel) dot.transform.position = end;
+        return hovered;
     }
 
     /// <summary>Boton mirado por la camara, o -1. Matematica pura,
@@ -294,7 +410,7 @@ public class MainMenu : MonoBehaviour
         if (_vrInfo == null) return;
         _vrInfo.text = _options
             ? $"Sensibilidad: {LookSensitivity:0.00}\nMisma WiFi en movil y Quest"
-            : "Mira un boton y pulsa el gatillo";
+            : "Apunta con el mando y pulsa el gatillo";
     }
 
     private static GameObject MakePlate(Transform parent, Vector3 localPos,

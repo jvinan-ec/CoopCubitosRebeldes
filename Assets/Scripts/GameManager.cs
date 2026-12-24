@@ -34,6 +34,9 @@ public class GameManager : MonoBehaviour
     public float BossHp { get; private set; } = BossMaxHp;
     public float HeroHp { get; private set; } = HeroMaxHp;
     public string Winner { get; private set; } = "";
+    /// <summary>Controlador del jefe (Quest), para que el menu
+    /// lea la pose de los mandos y pinte el puntero laser.</summary>
+    public BossController Boss => _boss;
 
     /// <summary>Material de color solido para todo lo que crea el
     /// codigo. Usa Assets/Resources/CubitoSolido.shader, que Unity
