@@ -69,43 +69,8 @@ public class HeroController : MonoBehaviour
     {
         _model = new GameObject("HeroeModelo").transform;
         _model.SetParent(_body, false);
-        var cyan = new Color(0.05f, 0.75f, 0.95f);
-        MakePart("Cuerpo", new Vector3(0f, 0.85f, 0f),
-            new Vector3(0.8f, 1.1f, 0.8f), cyan);
-        MakePart("Cabeza", new Vector3(0f, 1.75f, 0f),
-            new Vector3(0.65f, 0.65f, 0.65f), new Color(1f, 0.85f, 0.3f));
-        MakePart("OjoIzq", new Vector3(-0.16f, 1.82f, 0.34f),
-            new Vector3(0.12f, 0.18f, 0.03f), Color.black);
-        MakePart("OjoDer", new Vector3(0.16f, 1.82f, 0.34f),
-            new Vector3(0.12f, 0.18f, 0.03f), Color.black);
-        // Gorra roja con visera hacia delante.
-        MakePart("Gorra", new Vector3(0f, 2.12f, 0f),
-            new Vector3(0.72f, 0.16f, 0.72f), new Color(0.9f, 0.15f, 0.15f));
-        MakePart("Visera", new Vector3(0f, 2.05f, 0.5f),
-            new Vector3(0.6f, 0.07f, 0.35f), new Color(0.9f, 0.15f, 0.15f));
-        // Bracitos a los lados.
-        MakePart("BrazoIzq", new Vector3(-0.52f, 0.95f, 0f),
-            new Vector3(0.22f, 0.7f, 0.22f), cyan);
-        MakePart("BrazoDer", new Vector3(0.52f, 0.95f, 0f),
-            new Vector3(0.22f, 0.7f, 0.22f), cyan);
-        _legL = MakePart("PiernaIzq", new Vector3(-0.22f, 0.15f, 0f),
-            new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f)).transform;
-        _legR = MakePart("PiernaDer", new Vector3(0.22f, 0.15f, 0f),
-            new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f)).transform;
-    }
-
-    private GameObject MakePart(string name, Vector3 pos, Vector3 size,
-        Color color)
-    {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name = name;
-        go.transform.SetParent(_model, false);
-        go.transform.localPosition = pos;
-        go.transform.localScale = size;
-        // CubitoSolido via Unlit: material seguro, nada rosado.
-        go.GetComponent<Renderer>().material = GameManager.Unlit(color);
-        Destroy(go.GetComponent<Collider>()); // no bloquear el disparo
-        return go;
+        _model.localScale = Vector3.one * Munecos.EscalaHeroe;
+        Munecos.Heroe(_model, out _legL, out _legR);
     }
 
     /// <summary>Camara detras y encima del heroe, suave y sin
@@ -264,8 +229,8 @@ public class HeroController : MonoBehaviour
                 _game.HeroShotBoss();
         }
         // El rayo sale de la manita del cuadrito, no de la camara.
-        Vector3 start = _body.position + Vector3.up * 1.1f +
-                        _body.right * 0.55f + _body.forward * 0.45f;
+        Vector3 start = _body.position + Vector3.up * 0.55f +
+                        _body.right * 0.45f + _body.forward * 0.4f;
         _tracer.SetPosition(0, start);
         _tracer.SetPosition(1, end);
         _tracer.enabled = true;

@@ -184,20 +184,8 @@ public class GameManager : MonoBehaviour
 
     private void BuildArena()
     {
-        // Suelo de tierra, a cuadros suaves para notar que te mueves.
-        for (int x = -5; x < 5; x++)
-        for (int z = -5; z < 5; z++)
-        {
-            var tile = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            tile.name = "Suelo";
-            tile.transform.position = new Vector3(x * 2f + 1f, -0.05f, z * 2f + 1f);
-            tile.transform.localScale = new Vector3(2f, 0.1f, 2f);
-            tile.GetComponent<Renderer>().material = Unlit(
-                (x + z) % 2 == 0
-                    ? new Color(0.50f, 0.33f, 0.19f)
-                    : new Color(0.60f, 0.42f, 0.26f));
-            Destroy(tile.GetComponent<Collider>());
-        }
+        // Todo lo que se ve (tierra, cielo, decoracion) va aparte.
+        ArenaAnimada.Construir();
         // Base invisible para que el rayo del heroe tenga suelo.
         var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ground.name = "SueloColision";
@@ -258,27 +246,20 @@ public class GameManager : MonoBehaviour
     {
         var root = new GameObject("HeroeAvatar");
         root.transform.position = new Vector3(0f, 0f, 5f);
-        var cyan = new Color(0.05f, 0.75f, 0.95f);
-        var body = MakeBox(root.transform, "Cuerpo",
-            new Vector3(0f, 0.85f, 0f), new Vector3(0.8f, 1.1f, 0.8f), cyan);
-        body.AddComponent<BoxCollider>();
-        MakeBox(root.transform, "Cabeza", new Vector3(0f, 1.75f, 0f),
-            new Vector3(0.65f, 0.65f, 0.65f), new Color(1f, 0.85f, 0.3f));
-        // Ojos mirando hacia -Z local (hacia el jefe al empezar).
-        MakeBox(root.transform, "OjoIzq", new Vector3(-0.16f, 1.82f, -0.34f),
-            new Vector3(0.12f, 0.18f, 0.03f), Color.black);
-        MakeBox(root.transform, "OjoDer", new Vector3(0.16f, 1.82f, -0.34f),
-            new Vector3(0.12f, 0.18f, 0.03f), Color.black);
-        MakeBox(root.transform, "PiernaIzq", new Vector3(-0.22f, 0.15f, 0f),
-            new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f));
-        MakeBox(root.transform, "PiernaDer", new Vector3(0.22f, 0.15f, 0f),
-            new Vector3(0.25f, 0.3f, 0.25f), new Color(0.1f, 0.2f, 0.7f));
+        // Mismo muneco que en el movil. Su frente es +Z y el giro llega
+        // por red; de entrada mira al jefe.
+        root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        root.transform.localScale = Vector3.one * Munecos.EscalaHeroe;
+        Munecos.Heroe(root.transform, out _, out _);
+        var col = root.AddComponent<BoxCollider>();
+        col.center = new Vector3(0f, 0.85f, 0f);
+        col.size = new Vector3(0.8f, 1.1f, 0.8f);
         var label = MakeBanner(Vector3.zero, 0f);
         label.gameObject.name = "EtiquetaHeroe";
         label.transform.SetParent(root.transform, false);
-        label.transform.localPosition = new Vector3(0f, 2.6f, 0f);
-        // Sin girar: el frente (-Z) queda hacia el jefe, como los ojos.
-        label.transform.localRotation = Quaternion.identity;
+        label.transform.localPosition = new Vector3(0f, 2.95f, 0f);
+        // Siempre de cara a quien mira, gire como gire el heroe.
+        label.gameObject.AddComponent<MunecoVivo>().Cartel();
         label.characterSize = 0.12f;
         label.text = "HEROE";
         return root;
@@ -287,23 +268,14 @@ public class GameManager : MonoBehaviour
     private void BuildBossAvatar()
     {
         _bossAvatar = new GameObject("JefeAvatar");
-        // Jefe blanco; ojos negros y corona amarilla para que resalte.
-        var white = Color.white;
-        _bossBody = MakeBox(_bossAvatar.transform, "Cuerpo",
-            new Vector3(0f, 1.6f, 0f), new Vector3(1.9f, 2.6f, 1.4f), white).transform;
-        _bossBody.gameObject.AddComponent<BoxCollider>();
-        _bossHead = MakeBox(_bossAvatar.transform, "Cabeza",
-            new Vector3(0f, 3.5f, 0f), new Vector3(1.1f, 1.1f, 1.1f), white).transform;
-        MakeBox(_bossHead, "OjoIzq", new Vector3(-0.25f, 0.1f, 0.57f),
-            new Vector3(0.18f, 0.25f, 0.03f), Color.black);
-        MakeBox(_bossHead, "OjoDer", new Vector3(0.25f, 0.1f, 0.57f),
-            new Vector3(0.18f, 0.25f, 0.03f), Color.black);
-        MakeBox(_bossHead, "Corona", new Vector3(0f, 0.75f, 0f),
-            new Vector3(0.9f, 0.35f, 0.9f), new Color(1f, 0.85f, 0.1f));
-        _bossHandL = MakeSphere(_bossAvatar.transform, "ManoIzq",
-            new Vector3(-1.4f, 1.6f, 0f), 0.55f, white).transform;
-        _bossHandR = MakeSphere(_bossAvatar.transform, "ManoDer",
-            new Vector3(1.4f, 1.6f, 0f), 0.55f, white).transform;
+        // Jefe blanco y chistoso. Las posiciones llegan por red; la
+        // animacion solo cambia giro y escala, asi no se pelean.
+        _bossBody = Munecos.CuerpoJefe(_bossAvatar.transform);
+        _bossHead = Munecos.CabezaJefe(_bossAvatar.transform);
+        _bossHandL = Munecos.ManoJefe(_bossAvatar.transform, -1f);
+        _bossHandR = Munecos.ManoJefe(_bossAvatar.transform, 1f);
+        _bossHead.gameObject.AddComponent<MunecoVivo>().Mira(0.05f, 3.2f);
+        _bossBody.gameObject.AddComponent<MunecoVivo>().Mira(0f, 1f);
     }
 
     private static GameObject MakeBox(Transform parent, string name,
